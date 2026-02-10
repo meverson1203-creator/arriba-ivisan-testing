@@ -288,6 +288,28 @@ class Rating(db.Model):
 # Create all database tables
 with app.app_context():
     db.create_all()
+
+    # ── Auto-migrate: add missing columns to existing tables (safe for PostgreSQL) ──
+    _migrations = [
+        ('owner',       'avatar',                 'VARCHAR(300)'),
+        ('owner',       'entrance_fee',           'VARCHAR(200)'),
+        ('owner',       'resort_profile_image',   'VARCHAR(300)'),
+        ('owner',       'resort_background_image','VARCHAR(300)'),
+        ('user',        'avatar',                 'VARCHAR(300)'),
+        ('message',     'is_read',                'BOOLEAN DEFAULT FALSE'),
+        ('room',        'beds',                   'VARCHAR(20)'),
+        ('reservation', 'expires_at',             'TIMESTAMP'),
+    ]
+    for _table, _col, _coltype in _migrations:
+        try:
+            db.session.execute(db.text(
+                f'ALTER TABLE "{_table}" ADD COLUMN "{_col}" {_coltype}'
+            ))
+            db.session.commit()
+            print(f"  Migration: added {_table}.{_col}")
+        except Exception:
+            db.session.rollback()   # column already exists – nothing to do
+
     # Ensure default admin exists
     admin = Admin.query.filter_by(username='admin').first()
     if not admin:
